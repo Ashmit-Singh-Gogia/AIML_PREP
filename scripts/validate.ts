@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { readBank } from '../server/bank.ts'
+import { readBank } from './bank.ts'
 import { draw, empty } from '../shared/game.ts'
 import { topics, later } from '../shared/topics.ts'
 const questions = readBank()

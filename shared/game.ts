@@ -182,8 +182,6 @@ export function expire(s: State, bank: Bank, now = Date.now()) {
   if (changed) s.version = guid()
   return changed
 }
-// Run on the server for accounts, locally for guests. Only feedback and submitted
-// snapshots ever carry solutions in an account's state.
 export function apply(s: State, bank: Bank, action: Action, now = Date.now()) {
   expire(s, bank, now)
   if (action.type === 'reset') {

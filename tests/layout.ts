@@ -78,7 +78,7 @@ async function probe(width: number) {
 }
 const temp = mkdtempSync(join(tmpdir(), 'preplab-layout-'))
 try {
-  const page = readFileSync('Practice.html', 'utf8')
+  const page = readFileSync('index.html', 'utf8')
   for (const width of [360, 1440]) {
     const file = join(temp, 'check-' + width + '.html')
     const src =

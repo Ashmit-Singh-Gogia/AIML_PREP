@@ -21,7 +21,7 @@ import {
   type Item,
 } from '../shared/game.ts'
 import { topic } from '../shared/topics.ts'
-import { send, start, useStore, type Model } from './store.ts'
+import { send, start, type Model } from './store.ts'
 import { elapsed, Mark, Meter, nextSet } from './Dashboard.tsx'
 
 export function Modal({
@@ -60,13 +60,13 @@ export function Modal({
     </dialog>
   )
 }
-function Clock({ deadline, offset }: { deadline: number; offset: number }) {
+function Clock({ deadline }: { deadline: number }) {
   const [, tick] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 500)
     return () => clearInterval(timer)
   }, [])
-  const seconds = Math.max(0, Math.ceil((deadline - offset - Date.now()) / 1000))
+  const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
   return (
     <span className={'timer ' + (seconds < 60 ? 'urgent' : '')}>
       <Clock3 />
@@ -96,7 +96,6 @@ function Explanation({ item, q }: { item: Item; q: Content }) {
   )
 }
 export function Practice({ a, model }: { a: Attempt; model: Model }) {
-  const { busy } = useStore()
   const [modal, setModal] = useState<'submit' | 'grid' | null>(null)
   const { items, pos, mode, id } = a,
     i = items[pos],
@@ -156,7 +155,7 @@ export function Practice({ a, model }: { a: Attempt; model: Model }) {
             label(mode)
           )}
         </strong>
-        {a.deadline && <Clock deadline={a.deadline} offset={model.offset} />}
+        {a.deadline && <Clock deadline={a.deadline} />}
         <button className="textBtn" onClick={() => setModal('submit')}>
           {mock ? 'Submit mock' : 'Finish quiz'}
         </button>
@@ -264,11 +263,7 @@ export function Practice({ a, model }: { a: Attempt; model: Model }) {
               Skip
             </button>
           )}
-          <button
-            className="primary"
-            disabled={busy || (!mock && !checked && !i.choice)}
-            onClick={primary}
-          >
+          <button className="primary" disabled={!mock && !checked && !i.choice} onClick={primary}>
             {mock || checked ? (last ? 'Finish' : 'Next') : 'Check answer'}
             <ArrowRight />
           </button>
@@ -338,11 +333,7 @@ export function Practice({ a, model }: { a: Attempt; model: Model }) {
             <button className="outline" onClick={() => setModal('grid')}>
               Review questions
             </button>
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => send({ ...base, type: 'submit' })}
-            >
+            <button className="primary" onClick={() => send({ ...base, type: 'submit' })}>
               Submit answers
             </button>
           </div>

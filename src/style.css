@@ -267,8 +267,7 @@ main.wrap {
 .shortcut,
 .dialogBody p,
 .padLarge p,
-.formulas p,
-.loading {
+.formulas p {
   color: var(--muted);
 }
 .sub {
@@ -317,12 +316,6 @@ main.wrap {
 .square {
   background: white;
   border: 1px solid #d8e0ed;
-}
-.outline.signIn {
-  min-height: 40px;
-  color: var(--blue);
-  border-color: #c8d9fc;
-  font-size: 14px;
 }
 .square,
 .tools button.square {
@@ -758,8 +751,7 @@ input[type='checkbox'] {
   height: 18px;
   accent-color: var(--blue);
 }
-input[type='number'],
-form input {
+input[type='number'] {
   border: 1px solid #b7c6db;
   border-radius: 8px;
   display: block;
@@ -979,21 +971,9 @@ dialog::backdrop {
 .dialogBody .square {
   border: none;
 }
-.full,
-form input {
+.full {
   width: 100%;
   margin-top: 13px;
-}
-form label {
-  display: block;
-  margin: 14px 0;
-  font-size: 14px;
-  font-weight: 550;
-}
-form input {
-  margin-top: 6px;
-  font-weight: 400;
-  min-height: 46px;
 }
 .error,
 .dialogBody .error {
@@ -1108,10 +1088,6 @@ form input {
   margin-top: 13px;
   font-weight: 550;
   border-radius: 10px;
-}
-.loading {
-  padding: 15vh 10vw;
-  text-align: center;
 }
 @media (max-width: 1020px) {
   .wrap {
@@ -1253,11 +1229,6 @@ form input {
   }
   .profile svg:last-child {
     display: none;
-  }
-  .outline.signIn {
-    font-size: 13px;
-    padding: 0 11px;
-    min-height: 38px;
   }
   nav {
     height: 48px;

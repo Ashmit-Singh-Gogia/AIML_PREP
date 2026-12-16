@@ -9,9 +9,9 @@
     "strict": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": ["node", "vite/client"],
+    "types": ["node"],
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src", "server", "shared", "scripts", "tests"]
+  "include": ["src", "shared", "scripts", "tests"]
 }

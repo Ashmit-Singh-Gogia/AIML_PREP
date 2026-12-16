@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readBank } from '../server/bank.ts'
+import { readBank } from '../scripts/bank.ts'
 import {
   apply,
   counts,

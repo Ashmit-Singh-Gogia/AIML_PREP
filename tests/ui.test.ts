@@ -3,13 +3,11 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fixture } from './http.ts'
-import { readBank } from '../server/bank.ts'
+import { readBank } from '../scripts/bank.ts'
 import type { State } from '../shared/game.ts'
 const { JSDOM } = createRequire(import.meta.url)('jsdom')
-const html = readFileSync('dist/index.html', 'utf8')
-const sc = readFileSync('dist' + html.match(/src="(.+?\.js)"/)![1], 'utf8')
-const css = readFileSync('dist' + html.match(/href="(.+?\.css)"/)![1], 'utf8')
+const html = readFileSync('index.html', 'utf8')
+const pagesURL = 'https://ashmit-singh-gogia.github.io/AIML_PREP/'
 const guestKey = 'preplab.guest.v1'
 async function waitFor(predicate: () => unknown, message: string) {
   for (let i = 0; i < 120; i++) {
@@ -18,46 +16,42 @@ async function waitFor(predicate: () => unknown, message: string) {
   }
   throw Error('Timed out waiting for ' + message)
 }
-async function browser(
-  width: number,
-  post?: Awaited<ReturnType<typeof fixture>>['post'],
-  storage?: string,
-  hash = '',
-) {
-  let cookie = ''
-  const doc = post
-    ? html.replace(/<script.*?<\/script>/, '').replace(/<link.+?>/, '<style>' + css + '</style>')
-    : readFileSync('Practice.html', 'utf8')
-  const dom = new JSDOM(doc, {
-    url: 'http://localhost/' + hash,
-    runScripts: 'outside-only',
+async function browser(width: number, storage?: string, hash = '', url = pagesURL) {
+  const requests: string[] = []
+  const dom = new JSDOM(html, {
+    url: url + hash,
+    runScripts: 'dangerously',
     pretendToBeVisual: true,
+    beforeParse(w: any) {
+      w.innerWidth = width
+      w.scrollTo = () => {}
+      w.crypto = crypto
+      w.structuredClone = structuredClone
+      w.fetch = (resource: string) => {
+        requests.push(resource)
+        throw Error('Network request from static page')
+      }
+      w.XMLHttpRequest.prototype.open = (_method: string, resource: string) => {
+        requests.push(resource)
+        throw Error('Network request from static page')
+      }
+      w.HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '')
+      }
+      w.HTMLDialogElement.prototype.close = function () {
+        this.removeAttribute('open')
+      }
+      if (storage) w.localStorage.setItem(guestKey, storage)
+    },
   })
   const w = dom.window
-  w.innerWidth = width
-  w.scrollTo = () => {}
-  w.crypto = crypto
-  w.HTMLDialogElement.prototype.showModal = function () {
-    this.setAttribute('open', '')
-  }
-  w.HTMLDialogElement.prototype.close = function () {
-    this.removeAttribute('open')
-  }
-  if (storage) w.localStorage.setItem(guestKey, storage)
-  if (post)
-    w.fetch = async (url: string, init: { body: string }) => {
-      const result = await post(url.slice(5), cookie, JSON.parse(init.body))
-      if (result.cookie) cookie = result.cookie.split(';')[0]
-      return { ok: result.status === 200, status: result.status, json: async () => result.body }
-    }
   const d: Document = w.document
-  w.eval(post ? sc : d.querySelector('script')!.textContent)
   const all = (query: string) => Array.from(d.querySelectorAll<HTMLElement>(query))
   const find = (query: string) => d.querySelector<HTMLElement>(query)
   const text = () => find('#root')!.textContent!
   const ready = async () => {
     await delay(15)
-    await waitFor(() => find('main[aria-busy="false"]'), 'autosave')
+    await waitFor(() => find('main.wrap'), 'autosave')
   }
   const click = async (selector: string) => {
     const el = find(selector)
@@ -80,8 +74,23 @@ async function browser(
     await ready()
   }
   const state = (): State => JSON.parse(w.localStorage.getItem(guestKey))
-  await waitFor(() => find('main[aria-busy="false"]'), 'application')
-  return { all, find, text, ready, click, button, key, go, state, w, close: () => w.close() }
+  await waitFor(() => find('main.wrap'), 'application')
+  return {
+    all,
+    find,
+    text,
+    ready,
+    click,
+    button,
+    key,
+    go,
+    state,
+    w,
+    close: () => {
+      w.close()
+      assert.deepEqual(requests, [])
+    },
+  }
 }
 for (const width of [360, 1440])
   test('guest DOM flow at innerWidth ' + width + ' (no layout engine)', async (t) => {
@@ -103,7 +112,7 @@ for (const width of [360, 1440])
     const url = b.w.location.hash,
       saved = b.w.localStorage.getItem(guestKey)
     b.close()
-    b = await browser(width, undefined, saved, url)
+    b = await browser(width, saved, url)
     assert.match(b.text(), /Question 3 of 25/)
     await b.button('All questions')
     await b.click('[aria-label="Question 2, skipped"]')
@@ -158,39 +167,42 @@ for (const width of [360, 1440])
     await b.button('Clear progress')
     assert.equal(b.state().attempts.length, 0)
   })
-test('signed-in UI keeps guest session separate, sign-in resumes a saved question and sign-out restores guest', async (t) => {
-  const { db, post } = await fixture()
-  t.after(() => db.close())
-  const b = await browser(360, post)
-  t.after(() => b.close())
-  await b.button('Start priority round')
-  await b.click('[aria-label="Bookmark"]')
-  const guest = b.state()
-  const sign = async (register: boolean) => {
-    await b.click('.signIn')
-    if (register) await b.button('Create an account')
-    ;(b.find('input[name=username]') as HTMLInputElement).value = 'tester'
-    ;(b.find('input[name=password]') as HTMLInputElement).value = 'example-password'
-    await b.click('form .primary')
-    await waitFor(() => b.text().includes('tester'), 'account')
-    await b.ready()
-  }
-  await sign(true)
-  assert.match(b.text(), /Bookmarks0/)
-  await b.go('topic/G')
+test('Pages files are self-contained, with no external assets or account endpoints', () => {
+  for (const file of ['docs/index.html', 'Practice.html']) assert.equal(readFileSync(file, 'utf8'), html)
+  const { window } = new JSDOM(html)
+  assert.equal(window.document.querySelectorAll('script[src],link[href],img[src],iframe').length, 0)
+  assert.doesNotMatch(html, /\/api\/|\/src\/main|@import\s|Sign in|Create account/)
+  assert.deepEqual(JSON.parse(window.document.getElementById('questions').textContent), readBank())
+  window.close()
+})
+test('shared topic link opens independent local progress for two browsers', async (t) => {
+  const a = await browser(360, undefined, '#topic/G')
+  const b = await browser(1440, undefined, '#topic/G')
+  t.after(() => {
+    a.close()
+    b.close()
+  })
+  await a.button('Start quiz')
+  await a.click('[aria-label="Bookmark"]')
+  await a.button('Skip')
   await b.button('Start quiz')
-  await b.button('Skip')
-  const state = b.find('#stem')?.textContent
-  await b.click('.profile')
-  await b.button('Sign out')
-  await waitFor(() => b.find('.signIn'), 'sign-out')
-  assert.deepEqual(b.state(), guest)
-  assert.match(b.text(), /Bookmarks1/)
-  await sign(false)
-  assert.equal(b.find('#stem')?.textContent, state)
+  assert.match(a.text(), /Question 2 of 25/)
+  assert.match(b.text(), /Question 1 of 25/)
+  assert.equal(b.state().bookmarks.length, 0)
+  assert.equal(a.state().bookmarks.length, 1)
+  assert.notEqual(a.state().last, b.state().last)
+})
+test('opening the HTML file with blocked storage supports in-tab practice', async (t) => {
+  const b = await browser(360, undefined, '', 'file:///quiz/index.html')
+  t.after(() => b.close())
+  assert.match(b.text(), /only in this tab/)
+  await b.button('Start priority round')
+  await b.click('.option')
+  await b.button('Check answer')
+  assert.ok(b.find('.feedback'))
+  await b.button('Next')
   assert.match(b.text(), /Question 2 of 25/)
 })
-
 test('two perfect priority sets through the guest UI lead to a mock, with 50 unique questions', async (t) => {
   const b = await browser(360)
   t.after(() => b.close())
@@ -236,7 +248,7 @@ test('guest deadline on reload locks choices and produces exactly one result', a
   a.deadline = Date.now() - 100
   a.start = a.deadline - 1800000
   b.close()
-  b = await browser(360, undefined, JSON.stringify(saved), hash)
+  b = await browser(360, JSON.stringify(saved), hash)
   await b.ready()
   assert.match(b.text(), /Auto-submitted/)
   assert.match(b.text(), /30m 0s/)
@@ -245,6 +257,21 @@ test('guest deadline on reload locks choices and produces exactly one result', a
   assert.equal(result.attempts.length, 1)
   assert.equal(result.attempts[0].end, a.deadline)
   b.close()
-  b = await browser(360, undefined, JSON.stringify(result), hash)
+  b = await browser(360, JSON.stringify(result), hash)
   assert.deepEqual(b.state(), result)
+})
+
+test('a cleared browser store starts a fresh usable session', async (t) => {
+  const b = await browser(360)
+  t.after(() => b.close())
+  await b.button('Start priority round')
+  await b.click('[aria-label="Bookmark"]')
+  await b.go('home')
+  b.w.localStorage.clear()
+  b.w.dispatchEvent(new b.w.StorageEvent('storage', { key: null }))
+  await b.ready()
+  assert.equal(b.state().bookmarks.length, 0)
+  await b.button('Start priority round')
+  assert.equal(b.state().attempts.length, 1)
+  assert.match(b.text(), /Question 1 of 25/)
 })
